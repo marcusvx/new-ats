@@ -1,0 +1,36 @@
+{
+  "name": "@new-ats/api",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/app.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "concurrently -k -p \"[{name}]\" -n \"TypeScript,App\" -c \"yellow.bold,cyan.bold\" \"npm:watch:ts\" \"npm:dev:start\"",
+    "dev:start": "fastify start --ignore-watch=.ts$ -w -l info -P dist/app.js",
+    "watch:ts": "tsc -p tsconfig.json -w",
+    "start": "npm run build && fastify start -l info dist/app.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/autoload": "^6.3.1",
+    "@fastify/sensible": "^6.0.4",
+    "@opensearch-project/opensearch": "^3.5.0",
+    "@new-ats/db": "*",
+    "@new-ats/shared-types": "*",
+    "@new-ats/embedding": "*",
+    "drizzle-orm": "^0.44.0",
+    "fastify": "^5.8.4",
+    "fastify-cli": "^8.0.0",
+    "fastify-plugin": "^5.1.0",
+    "kafkajs": "^2.2.4",
+    "pg": "^8.15.6",
+    "zod": "^3.24.3"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.4",
+    "concurrently": "^9.2.1",
+    "fastify-tsconfig": "^3.0.0",
+    "ts-node": "^10.9.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -6,11 +6,13 @@ import tseslint from "typescript-eslint";
 export default defineConfig(
   {
     ignores: [
-      "dist/**",
-      "node_modules/**",
+      "**/dist/**",
+      "**/node_modules/**",
       "coverage/**",
-      "test/**/*.js",
-      "test/**/*.js.map",
+      // Stray compiled JS that tsc emits alongside .ts sources
+      "**/src/**/*.js",
+      "**/src/**/*.js.map",
+      "**/src/**/*.d.ts",
     ],
   },
   eslint.configs.recommended,

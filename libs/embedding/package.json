@@ -1,0 +1,15 @@
+{
+  "name": "@new-ats/embedding",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@new-ats/shared-types": "*",
+    "openai": "^4.99.0",
+    "zod": "^3.24.3"
+  }
+}
