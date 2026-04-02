@@ -2,7 +2,7 @@
 # ATS Search PoC — Makefile
 # ─────────────────────────────────────────────────────────────────
 
-.PHONY: help install build test lint \
+.PHONY: help install build-libs build test lint \
         infra-up infra-down infra-logs \
         db-migrate db-pub db-seed db-reset \
         dev dev-api dev-cdc \
@@ -27,8 +27,14 @@ help: ## Show this help message
 install: ## Install all workspace dependencies
 	npm install
 
-build: ## Build all packages in dependency order
-	npm run build --workspaces --if-present
+build-libs: ## Build libs in dependency order (shared-types → db → embedding)
+	npm run build --workspace=libs/shared-types
+	npm run build --workspace=libs/db
+	npm run build --workspace=libs/embedding
+
+build: build-libs ## Build all packages in dependency order
+	npm run build --workspace=apps/api
+	npm run build --workspace=apps/cdc-producer
 
 # ─────────────────────────────────────────────────────────────────
 # Test & Lint
@@ -117,19 +123,19 @@ os-count: ## Show document counts for both indices
 # Development Servers
 # ─────────────────────────────────────────────────────────────────
 
-dev-api: ## Start apps/api in watch mode (HTTP + Kafka consumers)
+dev-api: build-libs ## Build libs then start apps/api in watch mode
 	npm run dev:api
 
-dev-cdc: ## Start apps/cdc-producer in watch mode
+dev-cdc: build-libs ## Build libs then start apps/cdc-producer in watch mode
 	npm run dev:cdc
 
-dev: ## Start both api and cdc-producer in parallel
+dev: build-libs ## Build libs then start api and cdc-producer in parallel
 	npx concurrently -k \
 		-p "[{name}]" \
 		-n "api,cdc" \
 		-c "cyan.bold,yellow.bold" \
-		"$(MAKE) dev-api" \
-		"$(MAKE) dev-cdc"
+		"npm run dev:api" \
+		"npm run dev:cdc"
 
 # ─────────────────────────────────────────────────────────────────
 # Full Setup (first-time)
