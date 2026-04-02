@@ -3,9 +3,12 @@ import {
   candidate,
   workExperience,
   skill,
+  candidateSkill,
+  tag,
   candidateTag,
   job,
-  applicationStage,
+  pipeline,
+  pipelineStage,
   application,
 } from "./schema";
 
@@ -210,44 +213,53 @@ async function seed() {
   const db = createDb();
   console.log("🌱 Starting seed...");
 
+  // ── Pipelines & Stages ──
+  console.log("  → Inserting pipeline...");
+  const [insertedPipeline] = await db
+    .insert(pipeline)
+    .values({ name: "Default Pipeline", isDefault: true })
+    .returning();
+
+  const stageRows = stageNames.map((name, order) => ({
+    pipelineId: insertedPipeline.id,
+    name,
+    order,
+    stageType:
+      name.toLowerCase() === "offer"
+        ? "offer"
+        : name.toLowerCase() === "screening"
+          ? "screening"
+          : "interview",
+  }));
+  const insertedStages = await db
+    .insert(pipelineStage)
+    .values(stageRows)
+    .returning();
+
   // ── Jobs ──
   console.log("  → Inserting 10 jobs...");
   const insertedJobs = (await db
     .insert(job)
     .values(
-      jobTitles.map((title) => ({
-        title,
-        description: `We are looking for a talented ${title}. You will work on challenging problems at scale.`,
-        location: pick(locations),
-        requirements: `Requirements for ${title}: strong fundamentals, team player, 3+ years relevant experience.`,
-      })),
+      jobTitles.map((title) => {
+        const loc = pick(locations);
+        const [city, state] =
+          loc === "Remote" ? [null, null] : loc.split(",").map((s) => s.trim());
+        return {
+          title,
+          description: `We are looking for a talented ${title}. You will work on challenging problems at scale.`,
+          city,
+          state,
+          addressDisplay: loc,
+          remoteType: (loc === "Remote" ? "remote" : "hybrid") as
+            | "remote"
+            | "hybrid",
+          pipelineId: insertedPipeline.id,
+          requirements: `Requirements for ${title}: strong fundamentals, team player, 3+ years relevant experience.`,
+        };
+      }),
     )
     .returning()) as Array<{ id: string; title: string }>;
-
-  // ── Application Stages per Job ──
-  console.log("  → Inserting application stages...");
-  const stageRows: Array<{ jobId: string; name: string; order: number }> = [];
-  for (const j of insertedJobs) {
-    stageNames.forEach((name, order) => {
-      stageRows.push({ jobId: j.id, name, order });
-    });
-  }
-  const insertedStages = (await db
-    .insert(applicationStage)
-    .values(stageRows)
-    .returning()) as Array<{
-    id: string;
-    jobId: string;
-    name: string;
-    order: number;
-  }>;
-
-  // Build map: jobId → stage[]
-  const stagesByJob: Record<string, typeof insertedStages> = {};
-  for (const s of insertedStages) {
-    if (!stagesByJob[s.jobId]) stagesByJob[s.jobId] = [];
-    stagesByJob[s.jobId].push(s);
-  }
 
   // ── Candidates (1,000) ──
   console.log("  → Inserting 1,000 candidates...");
@@ -260,11 +272,16 @@ async function seed() {
       const firstName = pick(firstNames);
       const lastName = pick(lastNames);
       const fullName = `${firstName} ${lastName}`;
+      const loc = pick(locations);
+      const [city, state] =
+        loc === "Remote" ? [null, null] : loc.split(",").map((s) => s.trim());
       return {
         fullName,
         email: randomEmail(fullName, idx),
         phone: `+55119${String(randomInt(10000000, 99999999))}`,
-        location: pick(locations),
+        city,
+        state,
+        addressDisplay: loc,
         currentTitle: pick(titles),
         seniority: pick(seniorities),
         linkedinUrl: `https://linkedin.com/in/${firstName.toLowerCase()}${lastName.toLowerCase()}${idx}`,
@@ -277,18 +294,28 @@ async function seed() {
     insertedCandidates.push(...inserted);
   }
 
-  // ── Skills (2-6 per candidate) ──
+  // ── Skills ──
   console.log("  → Inserting skills...");
-  const skillRows = insertedCandidates.flatMap((c) =>
+  const skillsToInsert = skillPool.map((name) => ({
+    name,
+    slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  }));
+  await db.insert(skill).values(skillsToInsert).onConflictDoNothing();
+  const allSkills = await db.select().from(skill);
+  const skillMap = new Map(allSkills.map((s) => [s.name, s.id]));
+
+  console.log("  → Inserting candidate skills...");
+  const candidateSkillRows = insertedCandidates.flatMap((c) =>
     pickN(skillPool, randomInt(2, 6)).map((name) => ({
       candidateId: c.id,
-      name,
+      skillId: skillMap.get(name) as string,
       yearsOfExperience: randomInt(1, 10),
     })),
   );
-  // Batch insert skills
-  for (let i = 0; i < skillRows.length; i += 500) {
-    await db.insert(skill).values(skillRows.slice(i, i + 500));
+  for (let i = 0; i < candidateSkillRows.length; i += 500) {
+    await db
+      .insert(candidateSkill)
+      .values(candidateSkillRows.slice(i, i + 500));
   }
 
   // ── Work Experiences (1-3 per candidate) ──
@@ -312,15 +339,27 @@ async function seed() {
     await db.insert(workExperience).values(expRows.slice(i, i + 500));
   }
 
-  // ── Tags (0-2 per candidate) ──
+  // ── Tags ──
   console.log("  → Inserting tags...");
-  const tagRows = insertedCandidates.flatMap((c) => {
+  const tagsToInsert = tagPool.map((name) => ({
+    name,
+    slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  }));
+  await db.insert(tag).values(tagsToInsert).onConflictDoNothing();
+  const allTags = await db.select().from(tag);
+  const tagMap = new Map(allTags.map((t) => [t.name, t.id]));
+
+  console.log("  → Inserting candidate tags...");
+  const candidateTagRows = insertedCandidates.flatMap((c) => {
     const count = randomInt(0, 2);
-    return pickN(tagPool, count).map((tag) => ({ candidateId: c.id, tag }));
+    return pickN(tagPool, count).map((tagName) => ({
+      candidateId: c.id,
+      tagId: tagMap.get(tagName) as string,
+    }));
   });
-  if (tagRows.length > 0) {
-    for (let i = 0; i < tagRows.length; i += 500) {
-      await db.insert(candidateTag).values(tagRows.slice(i, i + 500));
+  if (candidateTagRows.length > 0) {
+    for (let i = 0; i < candidateTagRows.length; i += 500) {
+      await db.insert(candidateTag).values(candidateTagRows.slice(i, i + 500));
     }
   }
 
@@ -329,16 +368,17 @@ async function seed() {
   const appCandidates = pickN(insertedCandidates, 500);
   const appRows = appCandidates.map((c) => {
     const j = pick(insertedJobs);
-    const stages = stagesByJob[j.id];
-    const stage = pick(stages);
+    const stage = pick(insertedStages);
     return {
       candidateId: c.id,
       jobId: j.id,
       currentStageId: stage.id,
       status: pick(["active", "hired", "rejected", "withdrawn"] as const),
       score: randomInt(0, 100),
-      formAnswers:
-        "Why do you want this role? I am passionate about building scalable systems.",
+      formAnswers: {
+        "Why do you want this role?":
+          "I am passionate about building scalable systems.",
+      },
     };
   });
   for (let i = 0; i < appRows.length; i += 500) {

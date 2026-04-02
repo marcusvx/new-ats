@@ -14,10 +14,10 @@
   "dependencies": {
     "@fastify/autoload": "^6.3.1",
     "@fastify/sensible": "^6.0.4",
-    "@opensearch-project/opensearch": "^3.5.0",
     "@new-ats/db": "*",
-    "@new-ats/shared-types": "*",
     "@new-ats/embedding": "*",
+    "@new-ats/shared-types": "*",
+    "@opensearch-project/opensearch": "^3.5.0",
     "drizzle-orm": "^0.44.0",
     "fastify": "^5.8.4",
     "fastify-cli": "^8.0.0",

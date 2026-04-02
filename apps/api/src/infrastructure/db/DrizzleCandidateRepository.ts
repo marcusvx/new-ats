@@ -21,8 +21,12 @@ export class DrizzleCandidateRepository implements ICandidateRepository {
     // Fetch skills
     const skills = await this.db
       .select({ name: schema.skill.name })
-      .from(schema.skill)
-      .where(eq(schema.skill.candidateId, id));
+      .from(schema.candidateSkill)
+      .innerJoin(
+        schema.skill,
+        eq(schema.skill.id, schema.candidateSkill.skillId),
+      )
+      .where(eq(schema.candidateSkill.candidateId, id));
 
     // Fetch work experiences for experience_text
     const experiences = await this.db
@@ -33,8 +37,9 @@ export class DrizzleCandidateRepository implements ICandidateRepository {
 
     // Fetch tags
     const tags = await this.db
-      .select({ tag: schema.candidateTag.tag })
+      .select({ tag: schema.tag.name })
       .from(schema.candidateTag)
+      .innerJoin(schema.tag, eq(schema.tag.id, schema.candidateTag.tagId))
       .where(eq(schema.candidateTag.candidateId, id));
 
     const experienceText = experiences

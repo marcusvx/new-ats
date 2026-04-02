@@ -1,3 +1,4 @@
+CREATE EXTENSION IF NOT EXISTS "postgis";
 CREATE TYPE "public"."application_status" AS ENUM('active', 'hired', 'rejected', 'withdrawn');--> statement-breakpoint
 CREATE TYPE "public"."remote_type" AS ENUM('on_site', 'hybrid', 'remote', 'remote_global');--> statement-breakpoint
 CREATE TYPE "public"."seniority" AS ENUM('Intern', 'Junior', 'Mid', 'Senior', 'Lead', 'Principal');--> statement-breakpoint
@@ -22,7 +23,7 @@ CREATE TABLE "candidates" (
 	"state" text,
 	"country" text DEFAULT 'BR' NOT NULL,
 	"postal_code" text,
-	"location" "geography(POINT, 4326)",
+	"location" geography(POINT, 4326),
 	"address_display" text,
 	"current_title" varchar(255),
 	"seniority" "seniority",
@@ -64,7 +65,7 @@ CREATE TABLE "jobs" (
 	"city" text,
 	"state" text,
 	"country" text DEFAULT 'BR' NOT NULL,
-	"location" "geography(POINT, 4326)",
+	"location" geography(POINT, 4326),
 	"remote_type" "remote_type",
 	"address_display" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,

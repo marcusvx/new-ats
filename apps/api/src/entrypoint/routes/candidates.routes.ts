@@ -65,18 +65,21 @@ export function buildCandidateRoutes(
       },
       async (req, reply) => {
         const { id } = req.params;
+        const viewedBy = req.headers["x-user-id"] as string | undefined;
 
-        // Fire-and-forget — do not await
-        setImmediate(async () => {
-          try {
-            await db.insert(schema.candidateViewAudit).values({
-              candidateId: id,
-              viewedBy: req.headers["x-user-id"] as string | undefined,
-            });
-          } catch (err) {
-            req.log.error({ err }, "Failed to write candidate view audit");
-          }
-        });
+        if (viewedBy) {
+          // Fire-and-forget — do not await
+          setImmediate(async () => {
+            try {
+              await db.insert(schema.candidateViewAudit).values({
+                candidateId: id,
+                viewedBy,
+              });
+            } catch (err) {
+              req.log.error({ err }, "Failed to write candidate view audit");
+            }
+          });
+        }
 
         return reply.status(202).send({ accepted: true });
       },
